@@ -229,78 +229,7 @@ import { work } from '../data/work';
     margin-bottom: 1.1em;
   }
 
-  .media-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1.25rem;
-    margin: 2rem 0 2.25rem;
-  }
-  .snapshot {
-    margin: 0;
-    padding: 0;
-    flex: 1 1 260px;
-    max-width: 420px;
-  }
-  .snapshot__img {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-  .panel-caption {
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted-ink);
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--rule);
-    background: var(--paper-2);
-  }
-
   /* ---- previously ---------------------------------------------------- */
-  .sprite {
-    position: relative;
-    margin: 0;
-    padding: 0;
-    flex: 0 0 auto;
-    width: 132px;
-  }
-  /* the credit stays out of the way until the sprite is hovered or focused */
-  .sprite__credit {
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    left: 0;
-    width: max-content;
-    max-width: 230px;
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
-    line-height: 1.4;
-    color: var(--muted-ink);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 140ms ease;
-  }
-  .sprite:hover .sprite__credit,
-  .sprite:focus-within .sprite__credit {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .sprite__credit a {
-    color: inherit;
-    border-bottom: 1px solid var(--rule);
-  }
-  .sprite__credit a:hover {
-    color: hsl(var(--accent-foreground));
-    background: hsl(var(--selection));
-    border-bottom-color: hsl(var(--accent-foreground));
-  }
-  .sprite__img {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
   .previously {
     padding-bottom: 3rem;
     max-width: 720px;
