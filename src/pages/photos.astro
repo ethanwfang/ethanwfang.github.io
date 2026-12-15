@@ -1,11 +1,15 @@
 ---
 import Base from '../layouts/Base.astro';
+import Shot from '../components/Shot.astro';
 import '../styles/post.css';
 import { albums } from '../data/photos';
 
-const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const date = (iso: string) => fmt.format(new Date(iso));
-const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const allPhotos = albums.flatMap((a) => a.photos).sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+const tabs = [
+  { id: 'all', label: 'All' },
+  { id: 'album', label: 'Album' },
+  { id: 'story', label: 'Story mode' },
+];
 ---
 
 <Base title="Ethan Fang, Photos" description="Photos from my travels.">
@@ -16,54 +20,55 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
       <h1 class="post__title">Photos</h1>
     </header>
 
-    <nav class="albums" aria-label="Albums">
-      {albums.map((a, i) => (
-        <a
-          href={`#${a.id}`}
-          class="album"
-          data-album={a.id}
-          aria-current={i === 0 ? 'true' : undefined}
-        >
-          <img src={a.photos[0].thumb} alt="" class="album__cover" width="56" height="56" />
-          <span class="album__text">
-            <span class="album__place">{a.place}</span>
-            <span class="album__when">{a.season} {a.year} · {a.photos.length}</span>
-          </span>
-        </a>
+    <div class="tabs" role="tablist" aria-label="View">
+      {tabs.map((t, i) => (
+        <button
+          class="tab"
+          role="tab"
+          type="button"
+          id={`tab-${t.id}`}
+          aria-controls={`view-${t.id}`}
+          aria-selected={i === 0 ? 'true' : 'false'}
+          tabindex={i === 0 ? 0 : -1}
+          data-tab={t.id}
+        >{t.label}</button>
       ))}
-    </nav>
+    </div>
 
-    {albums.map((a, i) => (
-      <section class="album-view" data-album-view={a.id} aria-label={`${a.place}, ${a.season} ${a.year}`} hidden={i > 0}>
-        <ul class="shots">
-          {a.photos.map((p, j) => (
-            <li class="shot">
-              <button
-                class="shot__btn box"
-                type="button"
-                data-album={a.id}
-                data-index={j}
-                aria-label={`Open photo: ${p.alt}`}
-              >
-                <img
-                  src={p.thumb}
-                  alt={p.alt}
-                  width={p.width}
-                  height={p.height}
-                  loading="lazy"
-                  decoding="async"
-                  class="shot__img"
-                />
-              </button>
-              <p class="shot__caption">{p.place} · {date(p.takenAt)}</p>
-              <template class="shot__story">
-                {paragraphs(p.story).map((para) => <p>{para}</p>)}
-              </template>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))}
+    <section class="view" id="view-all" role="tabpanel" aria-labelledby="tab-all" data-view="all">
+      <ul class="shots" id="all-shots">
+        {allPhotos.map((p) => <Shot photo={p} />)}
+      </ul>
+    </section>
+
+    <section class="view" id="view-album" role="tabpanel" aria-labelledby="tab-album" data-view="album" hidden>
+      <nav class="albums" aria-label="Albums">
+        {albums.map((a, i) => (
+          <a href={`#${a.id}`} class="album" data-album={a.id} aria-current={i === 0 ? 'true' : undefined}>
+            <img src={a.photos[0].thumb} alt="" class="album__cover" width="56" height="56" />
+            <span class="album__text">
+              <span class="album__place">{a.place}</span>
+              <span class="album__when">{a.season} {a.year} · {a.photos.length}</span>
+            </span>
+          </a>
+        ))}
+      </nav>
+
+      {albums.map((a, i) => (
+        <div class="album-view" data-album-view={a.id} aria-label={`${a.place}, ${a.season} ${a.year}`} hidden={i > 0}>
+          <ul class="shots">
+            {a.photos.map((p) => <Shot photo={p} />)}
+          </ul>
+        </div>
+      ))}
+    </section>
+
+    <section class="view story" id="view-story" role="tabpanel" aria-labelledby="tab-story" data-view="story" hidden>
+      <figure class="story__stage box" id="story-stage" hidden>
+        <img class="story__img" id="story-img" src="" alt="" />
+      </figure>
+      <button class="story__btn" type="button" id="story-btn">Tell me a story</button>
+    </section>
   </article>
 
   <aside class="bubble" id="bubble" hidden>
@@ -75,6 +80,45 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
 <style>
   .photos {
     width: min(100% - 2rem, 880px);
+  }
+
+  /* ---- tabs ------------------------------------------------------------ */
+  .tabs {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 2rem;
+    border: 1px solid var(--ink);
+  }
+  .tab {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    text-transform: lowercase;
+    color: var(--muted-ink);
+    padding: 0.5rem 1rem;
+    border-right: 1px solid var(--rule);
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .tab:last-child {
+    border-right: 0;
+  }
+  .tab:hover {
+    color: var(--ink);
+    background: var(--paper-2);
+  }
+  .tab[aria-selected='true'] {
+    color: hsl(var(--accent-foreground));
+    background: hsl(var(--accent));
+  }
+
+  /* ---- grid ------------------------------------------------------------ */
+  /* Column layout keeps each photo's own aspect ratio. */
+  .shots {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    columns: 3 220px;
+    column-gap: 1.25rem;
   }
 
   /* ---- album picker ---------------------------------------------------- */
@@ -124,43 +168,48 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
     color: hsl(var(--accent-foreground));
   }
 
-  /* ---- grid ------------------------------------------------------------ */
-  /* Column layout keeps each photo's own aspect ratio. */
-  .shots {
-    list-style: none;
+  /* ---- story mode ------------------------------------------------------ */
+  .story {
+    min-height: 50vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    padding: 2rem 0;
+  }
+  .story[hidden] {
+    display: none;
+  }
+  .story__stage {
     margin: 0;
-    padding: 0;
-    columns: 3 220px;
-    column-gap: 1.25rem;
+    max-width: 100%;
   }
-  .shot {
-    break-inside: avoid;
-    margin-bottom: 1.5rem;
-  }
-  .shot__btn {
+  /* Capped by height too, so a portrait photo leaves the button on screen. */
+  .story__img {
     display: block;
-    width: 100%;
-    padding: 0;
-  }
-  .shot__img {
-    display: block;
-    width: 100%;
+    width: auto;
     height: auto;
+    max-width: min(100%, 420px);
+    max-height: 60vh;
   }
-  .shot__btn:hover .shot__img,
-  .shot__btn:focus-visible .shot__img {
-    opacity: 0.85;
-  }
-  .shot__caption {
-    margin: 0.75rem 0 0;
+  .story__btn {
     font-family: var(--font-mono);
-    font-size: var(--step--2);
-    color: var(--muted-ink);
+    font-size: var(--step-0);
+    padding: 0.75rem 1.5rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
   }
-
-  .shot__btn[aria-expanded='true'] {
-    outline: 2px solid hsl(var(--accent));
-    outline-offset: 3px;
+  .story__btn:hover {
+    color: hsl(var(--accent-foreground));
+    background: hsl(var(--accent));
+  }
+  .story__btn:active {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 var(--ink);
   }
 
   /* ---- story bubble ---------------------------------------------------- */
@@ -228,14 +277,31 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
   @keyframes caret {
     50% { opacity: 0; }
   }
+
+  @media (max-width: 36rem) {
+    .tabs {
+      width: 100%;
+    }
+    .tab {
+      flex: 1 1 0;
+      text-align: center;
+      padding-inline: 0.25rem;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .bubble { animation: none; }
   }
 </style>
 
 <script>
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.tab'));
+  const viewEls = Array.from(document.querySelectorAll<HTMLElement>('[data-view]'));
   const albumLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.album'));
-  const views = Array.from(document.querySelectorAll<HTMLElement>('[data-album-view]'));
+  const albumViews = Array.from(document.querySelectorAll<HTMLElement>('[data-album-view]'));
+  const allShots = Array.from(document.querySelectorAll<HTMLLIElement>('#all-shots > .shot'));
+  const stage = document.querySelector<HTMLElement>('#story-stage')!;
+  const stageImg = document.querySelector<HTMLImageElement>('#story-img')!;
+  const storyBtn = document.querySelector<HTMLButtonElement>('#story-btn')!;
   const bubble = document.querySelector<HTMLElement>('#bubble')!;
   const meta = document.querySelector<HTMLElement>('#bubble-meta')!;
   const story = document.querySelector<HTMLElement>('#bubble-story')!;
@@ -243,23 +309,73 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
   const GAP = 16;
   const CHAR_MS = 14;
 
-  let active: HTMLButtonElement | null = null;
+  let anchor: HTMLElement | null = null;
   let timer = 0;
   let finish: () => void = () => {};
 
+  // ---- tabs and albums ----------------------------------------------------
+
+  function selectTab(name: string, focus = false) {
+    close();
+    tabs.forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    viewEls.forEach((v) => { v.hidden = v.dataset.view !== name; });
+    // Story mode starts again from the lone button each time it opens.
+    stage.hidden = true;
+    storyBtn.textContent = 'Tell me a story';
+  }
+
   function selectAlbum(id: string) {
-    if (!views.some((v) => v.dataset.albumView === id)) id = views[0].dataset.albumView!;
-    views.forEach((v) => { v.hidden = v.dataset.albumView !== id; });
+    close();
+    albumViews.forEach((v) => { v.hidden = v.dataset.albumView !== id; });
     albumLinks.forEach((a) => {
       if (a.dataset.album === id) a.setAttribute('aria-current', 'true');
       else a.removeAttribute('aria-current');
     });
   }
 
-  function place(btn: HTMLButtonElement) {
-    const r = btn.getBoundingClientRect();
+  /** Hash is "all", "story", "album", or an album id (which opens the album tab). */
+  function route(hash: string) {
+    if (albumViews.some((v) => v.dataset.albumView === hash)) {
+      selectTab('album');
+      selectAlbum(hash);
+    } else {
+      selectTab(['album', 'story'].includes(hash) ? hash : 'all');
+    }
+  }
+
+  tabs.forEach((t) => {
+    t.addEventListener('click', () => {
+      selectTab(t.dataset.tab!);
+      history.replaceState(null, '', `#${t.dataset.tab}`);
+    });
+    t.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(t);
+      const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : -1;
+      if (next < 0) return;
+      e.preventDefault();
+      selectTab(tabs[next].dataset.tab!, true);
+      history.replaceState(null, '', `#${tabs[next].dataset.tab}`);
+    });
+  });
+
+  albumLinks.forEach((a) => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      selectAlbum(a.dataset.album!);
+      history.replaceState(null, '', `#${a.dataset.album}`);
+    });
+  });
+
+  // ---- story bubble -------------------------------------------------------
+
+  function place(el: HTMLElement) {
+    const r = el.getBoundingClientRect();
     const w = bubble.offsetWidth;
-    const sx = scrollX, sy = scrollY;
     let side: 'right' | 'left' | 'below';
     let x: number, y: number;
     if (r.right + GAP + w <= innerWidth - 8) {
@@ -272,8 +388,8 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
       y = r.top + Math.min(r.height * 0.6, 220);
     }
     bubble.dataset.side = side;
-    bubble.style.left = `${x + sx}px`;
-    bubble.style.top = `${y + sy}px`;
+    bubble.style.left = `${x + scrollX}px`;
+    bubble.style.top = `${y + scrollY}px`;
     bubble.style.setProperty('--tail-at', side === 'below' ? `${r.left + r.width / 2 - x - 7}px` : '24px');
     bubble.style.setProperty('--origin', side === 'right' ? 'left top' : side === 'left' ? 'right top' : 'center top');
   }
@@ -308,52 +424,70 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
     tick();
   }
 
-  function open(btn: HTMLButtonElement) {
-    active?.setAttribute('aria-expanded', 'false');
-    active = btn;
-    btn.setAttribute('aria-expanded', 'true');
-    const shot = btn.closest('.shot')!;
+  /** Opens the bubble beside `el` with the caption and story of `shot`. */
+  function open(el: HTMLElement, shot: Element) {
+    close();
+    anchor = el;
+    el.setAttribute('aria-expanded', 'true');
     meta.textContent = shot.querySelector('.shot__caption')!.textContent;
     const tpl = shot.querySelector<HTMLTemplateElement>('.shot__story')!;
     const paras = Array.from(tpl.content.querySelectorAll('p'), (p) => p.textContent ?? '');
     bubble.hidden = false;
-    // Restart the entry animation when the bubble moves to another photo.
     bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = '';
     story.replaceChildren();
-    place(btn);
+    place(el);
     stream(paras);
   }
 
   function close() {
     clearTimeout(timer);
     bubble.hidden = true;
-    active?.setAttribute('aria-expanded', 'false');
-    active = null;
+    anchor?.setAttribute('aria-expanded', 'false');
+    anchor = null;
   }
 
-  albumLinks.forEach((a) => {
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      close();
-      history.replaceState(null, '', `#${a.dataset.album}`);
-      selectAlbum(a.dataset.album!);
+  document.querySelectorAll<HTMLButtonElement>('.shot__btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (anchor === btn) close();
+      else open(btn, btn.closest('.shot')!);
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>('.shot__btn').forEach((btn) => {
-    btn.setAttribute('aria-expanded', 'false');
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (active === btn) close();
-      else open(btn);
-    });
+  // ---- story mode ---------------------------------------------------------
+
+  // Shuffled order, so every photo comes up once before any repeats.
+  let bag: HTMLLIElement[] = [];
+
+  function nextShot() {
+    if (!bag.length) {
+      bag = [...allShots];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+    }
+    return bag.pop()!;
+  }
+
+  storyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const shot = nextShot();
+    const thumb = shot.querySelector<HTMLImageElement>('.shot__img')!;
+    stageImg.src = shot.querySelector<HTMLButtonElement>('.shot__btn')!.dataset.full!;
+    stageImg.alt = thumb.alt;
+    stageImg.setAttribute('width', thumb.getAttribute('width')!);
+    stageImg.setAttribute('height', thumb.getAttribute('height')!);
+    stage.hidden = false;
+    storyBtn.textContent = 'Tell me another';
+    open(stageImg, shot);
   });
 
   // A click inside the bubble skips to the full story; a click elsewhere closes it.
   bubble.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
-  document.addEventListener('click', () => { if (active) close(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && active) { active.focus(); close(); } });
-  addEventListener('resize', () => { if (active) place(active); });
+  document.addEventListener('click', () => { if (anchor) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && anchor) { anchor.focus(); close(); } });
+  addEventListener('resize', () => { if (anchor) place(anchor); });
 
-  selectAlbum(location.hash.slice(1));
+  route(location.hash.slice(1));
 </script>

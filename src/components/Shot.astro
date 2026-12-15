@@ -1,0 +1,61 @@
+---
+import type { Photo } from '../data/photos';
+
+interface Props {
+  photo: Photo;
+}
+
+const { photo: p } = Astro.props;
+const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const caption = `${p.place} · ${fmt.format(new Date(p.takenAt))}`;
+const paragraphs = p.story.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+---
+
+<li class="shot">
+  <button class="shot__btn box" type="button" data-full={p.src} aria-expanded="false" aria-label={`Open story: ${p.alt}`}>
+    <img
+      src={p.thumb}
+      alt={p.alt}
+      width={p.width}
+      height={p.height}
+      loading="lazy"
+      decoding="async"
+      class="shot__img"
+    />
+  </button>
+  <p class="shot__caption">{caption}</p>
+  <template class="shot__story">
+    {paragraphs.map((para) => <p>{para}</p>)}
+  </template>
+</li>
+
+<style>
+  .shot {
+    break-inside: avoid;
+    margin-bottom: 1.5rem;
+  }
+  .shot__btn {
+    display: block;
+    width: 100%;
+    padding: 0;
+  }
+  .shot__btn[aria-expanded='true'] {
+    outline: 2px solid hsl(var(--accent));
+    outline-offset: 3px;
+  }
+  .shot__img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .shot__btn:hover .shot__img,
+  .shot__btn:focus-visible .shot__img {
+    opacity: 0.85;
+  }
+  .shot__caption {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--muted-ink);
+  }
+</style>
