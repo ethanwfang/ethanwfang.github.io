@@ -64,6 +64,17 @@ const tabs = [
     </section>
 
     <section class="view story" id="view-story" role="tabpanel" aria-labelledby="tab-story" data-view="story" hidden>
+      <button class="story__btn" type="button" id="story-btn">Tell me a story</button>
+      <div class="log" id="story-log" role="status" hidden>
+        <span class="log__label">Log</span>
+        <span class="log__reels" aria-hidden="true">
+          <span class="log__reel"><span class="log__strip"><span>0</span></span></span>
+          <span class="log__reel"><span class="log__strip"><span>0</span></span></span>
+          <span class="log__reel"><span class="log__strip"><span>0</span></span></span>
+        </span>
+        <span class="log__sep" aria-hidden="true">—</span>
+        <span class="log__name" id="log-name"></span>
+      </div>
       <div class="story__panels" id="story-panels" hidden>
         <div class="story__col" id="story-photo-col">
           <figure class="story__photo box">
@@ -79,7 +90,6 @@ const tabs = [
           </div>
         </div>
       </div>
-      <button class="story__btn" type="button" id="story-btn">Tell me a story</button>
     </section>
   </article>
 
@@ -190,8 +200,62 @@ const tabs = [
     gap: 2rem;
     padding: 2rem 0;
   }
+  /* After the first story, the button stays at the top instead of the center. */
+  .story[data-active] {
+    justify-content: flex-start;
+  }
   .story[hidden] {
     display: none;
+  }
+  .log {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    width: 100%;
+    font-family: var(--font-mono);
+    font-size: clamp(1.125rem, 1rem + 0.8vw, 1.5rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .log[hidden] {
+    display: none;
+  }
+  .log__reels {
+    display: inline-flex;
+    padding: 0.125em 0.25em;
+    border: 1px solid var(--ink);
+    background: var(--paper-2);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Each reel shows one digit; the strip inside scrolls past it. */
+  .log__reel {
+    display: block;
+    height: 1.2em;
+    width: 1ch;
+    overflow: hidden;
+    mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  }
+  .log__strip,
+  .log__strip :global(span) {
+    display: block;
+  }
+  .log__strip :global(span) {
+    height: 1.2em;
+    line-height: 1.2em;
+    text-align: center;
+  }
+  .log__sep {
+    color: var(--muted-ink);
+    font-weight: 400;
+  }
+  .log__sep,
+  .log__name {
+    opacity: 0;
+  }
+  .log[data-settled] .log__sep,
+  .log[data-settled] .log__name {
+    opacity: 1;
   }
   /* JS sets the height from the photo's aspect ratio on wide screens. */
   .story__panels {
@@ -245,21 +309,20 @@ const tabs = [
   }
   .story__btn {
     font-family: var(--font-mono);
-    font-size: var(--step-0);
-    padding: 0.75rem 1.5rem;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--ink);
-    box-shadow: 4px 4px 0 var(--ink);
-    transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+    font-size: var(--step--1);
+    padding: 0.375rem 0.875rem;
+    color: var(--muted-ink);
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    transition: color 120ms ease, border-color 120ms ease;
   }
   .story__btn:hover {
-    color: hsl(var(--accent-foreground));
-    background: hsl(var(--accent));
+    color: var(--ink);
+    border-color: var(--muted-ink);
   }
-  .story__btn:active {
-    transform: translate(4px, 4px);
-    box-shadow: 0 0 0 var(--ink);
+  .story__btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
   }
 
   /* ---- story bubble ---------------------------------------------------- */
@@ -370,6 +433,10 @@ const tabs = [
   const storyMeta = document.querySelector<HTMLElement>('#story-meta')!;
   const storyBody = document.querySelector<HTMLElement>('#story-body')!;
   const storyScroll = document.querySelector<HTMLElement>('#story-scroll')!;
+  const logEl = document.querySelector<HTMLElement>('#story-log')!;
+  const storyView = document.querySelector<HTMLElement>('#view-story')!;
+  const logName = document.querySelector<HTMLElement>('#log-name')!;
+  const strips = Array.from(logEl.querySelectorAll<HTMLElement>('.log__strip'));
   const storyBtn = document.querySelector<HTMLButtonElement>('#story-btn')!;
   const bubble = document.querySelector<HTMLElement>('#bubble')!;
   const meta = document.querySelector<HTMLElement>('#bubble-meta')!;
@@ -399,7 +466,8 @@ const tabs = [
     // Story mode starts again from the lone button each time it opens.
     storyStream?.cancel();
     panels.hidden = true;
-    storyBtn.textContent = 'Tell me a story';
+    logEl.hidden = true;
+    delete storyView.dataset.active;
   }
 
   function selectAlbum(id: string) {
@@ -512,8 +580,11 @@ const tabs = [
 
   function storyOf(shot: Element) {
     const tpl = shot.querySelector<HTMLTemplateElement>('.shot__story')!;
+    const { caption, log, title } = shot.querySelector<HTMLElement>('.shot__btn')!.dataset;
     return {
-      caption: shot.querySelector<HTMLElement>('.shot__btn')!.dataset.caption!,
+      caption: caption!,
+      log: Number(log),
+      title: title!,
       paras: Array.from(tpl.content.querySelectorAll('p'), (p) => p.textContent ?? ''),
     };
   }
@@ -574,7 +645,7 @@ const tabs = [
   /** Height that shows the photo at full column width, capped so the button stays on screen. */
   function panelHeight(w: number, h: number) {
     const colWidth = (panels.clientWidth - 20) * 0.65;
-    return Math.round(Math.min(Math.max(colWidth * (h / w), 280), innerHeight * 0.52));
+    return Math.round(Math.min(Math.max(colWidth * (h / w), 280), innerHeight * 0.6));
   }
 
   function fitPanels(animate: boolean) {
@@ -590,10 +661,10 @@ const tabs = [
     }
   }
 
-  /** Scrolls just enough to bring the button into view once the panels settle. */
-  function revealButton() {
+  /** Scrolls just enough to bring the bottom of the panels into view once they settle. */
+  function revealPanels() {
     setTimeout(() => {
-      const overflow = storyBtn.getBoundingClientRect().bottom + 24 - innerHeight;
+      const overflow = panels.getBoundingClientRect().bottom + 24 - innerHeight;
       if (overflow > 0) scrollBy({ top: overflow, behavior: reduceMotion ? 'auto' : 'smooth' });
     }, ms(720));
   }
@@ -609,11 +680,54 @@ const tabs = [
     stageImg.setAttribute('height', thumb.getAttribute('height')!);
   }
 
-  async function firstStory(shot: Element) {
-    const { caption, paras } = storyOf(shot);
-    await loadPhoto(shot);
+  const digit = (text: string) => Object.assign(document.createElement('span'), { textContent: text });
+
+  /** Spins the three reels and stops them left to right on the digits of `n`. */
+  async function spin(n: number) {
+    const target = String(n).padStart(3, '0');
+    await Promise.all(strips.map((strip, i) => {
+      const final = target[i];
+      if (reduceMotion) {
+        strip.replaceChildren(digit(final));
+        return Promise.resolve();
+      }
+      // The strip starts on the digit already showing and ends on the new one.
+      const current = strip.lastElementChild?.textContent ?? '0';
+      const blur = Array.from({ length: 22 + i * 8 }, () => digit(String(Math.floor(Math.random() * 10))));
+      strip.replaceChildren(digit(current), ...blur, digit(final));
+      const h = strip.firstElementChild!.getBoundingClientRect().height;
+      const travel = (strip.children.length - 1) * h;
+      const anim = strip.animate(
+        [
+          { transform: 'translateY(0)', filter: 'blur(0)' },
+          { transform: `translateY(${-travel * 0.12}px)`, filter: 'blur(1.5px)', offset: 0.1 },
+          { transform: `translateY(${-travel * 0.85}px)`, filter: 'blur(1px)', offset: 0.6 },
+          { transform: `translateY(${-travel}px)`, filter: 'blur(0)' },
+        ],
+        { duration: 1900 + i * 450, easing: 'cubic-bezier(0.2, 0.6, 0.25, 1.03)' },
+      );
+      return anim.finished.then(() => { strip.replaceChildren(digit(final)); });
+    }));
+  }
+
+  /** Fades the panels out and removes them from the layout. */
+  async function hidePanels() {
+    if (panels.hidden) return;
+    storyStream?.cancel();
+    await panels.animate(
+      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px)' }],
+      { duration: ms(260), easing: 'ease-in', fill: 'forwards' },
+    ).finished;
+    const btnBefore = storyBtn.getBoundingClientRect();
+    panels.hidden = true;
+    panels.getAnimations().forEach((a) => a.cancel());
+    slideFrom(storyBtn, btnBefore);
+  }
+
+  function showPanels(caption: string, paras: string[]) {
     storyMeta.textContent = caption;
     storyBody.replaceChildren();
+    storyScroll.scrollTop = 0;
     const btnBefore = storyBtn.getBoundingClientRect();
     panels.hidden = false;
     fitPanels(false);
@@ -627,42 +741,43 @@ const tabs = [
       { duration: ms(800), delay: ms(180), easing: EASE, fill: 'backwards' },
     );
     storyStream = stream(storyBody, paras, ms(650));
-    revealButton();
+    revealPanels();
   }
 
-  async function nextStory(shot: Element) {
-    const { caption, paras } = storyOf(shot);
-    storyStream?.cancel();
-    const out = { duration: ms(220), easing: 'ease-in', fill: 'forwards' as const };
-    await Promise.all([
-      stageImg.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.98)' }], out).finished,
-      storyScroll.animate([{ opacity: 1 }, { opacity: 0 }], out).finished,
-      loadPhoto(shot),
-    ]);
-    storyMeta.textContent = caption;
-    storyBody.replaceChildren();
-    storyScroll.scrollTop = 0;
-    fitPanels(true);
-    stageImg.getAnimations().forEach((a) => a.cancel());
-    storyScroll.getAnimations().forEach((a) => a.cancel());
-    stageImg.animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: ms(700), easing: EASE });
-    storyScroll.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms(400), easing: EASE });
-    storyStream = stream(storyBody, paras, ms(250));
-    revealButton();
+  /** Spins up the photo's log number, then opens the photo and story panels. */
+  async function tellStory(shot: Element) {
+    const { caption, paras, log, title } = storyOf(shot);
+    const photo = loadPhoto(shot);
+    await hidePanels();
+
+    delete logEl.dataset.settled;
+    logEl.removeAttribute('aria-label');
+    if (logEl.hidden) {
+      const btnBefore = storyBtn.getBoundingClientRect();
+      logEl.hidden = false;
+      storyView.dataset.active = '';
+      slideFrom(storyBtn, btnBefore);
+      logEl.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: ms(500), easing: EASE });
+    }
+
+    await spin(log);
+    logName.textContent = title;
+    logEl.dataset.settled = '';
+    logEl.setAttribute('aria-label', `Log ${String(log).padStart(3, '0')}, ${title}`);
+    logName.animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: ms(450), easing: EASE });
+
+    await photo;
+    await new Promise((r) => setTimeout(r, ms(350)));
+    showPanels(caption, paras);
   }
 
-  let busy = false;
   storyBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (busy) return;
-    busy = true;
-    const shot = nextShot();
+    storyBtn.disabled = true;
     try {
-      if (panels.hidden) await firstStory(shot);
-      else await nextStory(shot);
-      storyBtn.textContent = 'Tell me another';
+      await tellStory(nextShot());
     } finally {
-      busy = false;
+      storyBtn.disabled = false;
     }
   });
 

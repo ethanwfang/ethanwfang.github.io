@@ -12,7 +12,7 @@ const paragraphs = p.story.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
 ---
 
 <li class="shot">
-  <button class="shot__btn box" type="button" data-full={p.src} data-caption={caption} aria-expanded="false" aria-label={`Open story: ${p.alt}`}>
+  <button class="shot__btn box" type="button" data-full={p.src} data-caption={caption} data-log={p.log} data-title={p.title} aria-expanded="false" aria-label={`Open story: ${p.alt}`}>
     <img
       src={p.thumb}
       alt={p.alt}

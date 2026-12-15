@@ -2,6 +2,9 @@
 import manifest from './photos.json';
 
 export interface Photo {
+  /** Fixed number from 0 to 999, shown as "Log 042" in story mode. */
+  log: number;
+  title: string;
   /** Full-size image URL (local path or R2 URL). */
   src: string;
   /** Small image for the grid. */
