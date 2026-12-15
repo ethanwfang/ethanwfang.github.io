@@ -64,16 +64,28 @@ const tabs = [
     </section>
 
     <section class="view story" id="view-story" role="tabpanel" aria-labelledby="tab-story" data-view="story" hidden>
-      <figure class="story__stage box" id="story-stage" hidden>
-        <img class="story__img" id="story-img" src="" alt="" />
-      </figure>
+      <div class="story__panels" id="story-panels" hidden>
+        <div class="story__col" id="story-photo-col">
+          <figure class="story__photo box">
+            <img class="story__img" id="story-img" src="" alt="" />
+          </figure>
+        </div>
+        <div class="story__col" id="story-text-col">
+          <div class="story__text box">
+            <div class="story__scroll" id="story-scroll">
+              <p class="story__meta" id="story-meta"></p>
+              <div class="story__body stream" id="story-body" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </div>
       <button class="story__btn" type="button" id="story-btn">Tell me a story</button>
     </section>
   </article>
 
   <aside class="bubble" id="bubble" hidden>
     <p class="bubble__meta" id="bubble-meta"></p>
-    <div class="bubble__story" id="bubble-story" aria-live="polite"></div>
+    <div class="bubble__story stream" id="bubble-story" aria-live="polite"></div>
   </aside>
 </Base>
 
@@ -181,17 +193,55 @@ const tabs = [
   .story[hidden] {
     display: none;
   }
-  .story__stage {
-    margin: 0;
-    max-width: 100%;
+  /* JS sets the height from the photo's aspect ratio on wide screens. */
+  .story__panels {
+    width: 100%;
+    height: 420px;
+    display: grid;
+    grid-template-columns: 65fr 35fr;
+    gap: 1.25rem;
   }
-  /* Capped by height too, so a portrait photo leaves the button on screen. */
+  .story__panels[hidden] {
+    display: none;
+  }
+  /* The columns carry the animations: a transform on a .box itself would paint its dotted shadow over it. */
+  .story__col {
+    min-width: 0;
+    min-height: 0;
+  }
+  .story__photo {
+    margin: 0;
+    height: 100%;
+    background: var(--paper-2);
+  }
   .story__img {
     display: block;
-    width: auto;
-    height: auto;
-    max-width: min(100%, 420px);
-    max-height: 60vh;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .story__text {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .story__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.25rem 1.375rem;
+  }
+  .story__meta {
+    margin: 0 0 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--muted-ink);
+  }
+  .story__body :global(p) {
+    margin: 0 0 0.9em;
+    line-height: 1.7;
   }
   .story__btn {
     font-family: var(--font-mono);
@@ -268,7 +318,7 @@ const tabs = [
   .bubble__story :global(p:last-child) {
     margin-bottom: 0;
   }
-  .bubble[data-streaming] .bubble__story :global(p:last-child)::after {
+  .stream[data-streaming] :global(p:last-child)::after {
     content: '▍';
     margin-left: 1px;
     color: hsl(var(--accent));
@@ -279,6 +329,20 @@ const tabs = [
   }
 
   @media (max-width: 36rem) {
+    .story__panels {
+      height: auto;
+      grid-template-columns: 1fr;
+    }
+    .story__photo {
+      height: auto;
+    }
+    .story__img {
+      height: auto;
+      max-height: 55vh;
+    }
+    .story__scroll {
+      max-height: 40vh;
+    }
     .tabs {
       width: 100%;
     }
@@ -299,8 +363,13 @@ const tabs = [
   const albumLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.album'));
   const albumViews = Array.from(document.querySelectorAll<HTMLElement>('[data-album-view]'));
   const allShots = Array.from(document.querySelectorAll<HTMLLIElement>('#all-shots > .shot'));
-  const stage = document.querySelector<HTMLElement>('#story-stage')!;
+  const panels = document.querySelector<HTMLElement>('#story-panels')!;
+  const photoCol = document.querySelector<HTMLElement>('#story-photo-col')!;
+  const textCol = document.querySelector<HTMLElement>('#story-text-col')!;
   const stageImg = document.querySelector<HTMLImageElement>('#story-img')!;
+  const storyMeta = document.querySelector<HTMLElement>('#story-meta')!;
+  const storyBody = document.querySelector<HTMLElement>('#story-body')!;
+  const storyScroll = document.querySelector<HTMLElement>('#story-scroll')!;
   const storyBtn = document.querySelector<HTMLButtonElement>('#story-btn')!;
   const bubble = document.querySelector<HTMLElement>('#bubble')!;
   const meta = document.querySelector<HTMLElement>('#bubble-meta')!;
@@ -308,10 +377,13 @@ const tabs = [
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = 16;
   const CHAR_MS = 14;
+  // Apple's sheet curve: a fast start that settles slowly.
+  const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  const ms = (n: number) => (reduceMotion ? 0 : n);
 
   let anchor: HTMLElement | null = null;
-  let timer = 0;
-  let finish: () => void = () => {};
+  let bubbleStream: Stream | null = null;
+  let storyStream: Stream | null = null;
 
   // ---- tabs and albums ----------------------------------------------------
 
@@ -325,7 +397,8 @@ const tabs = [
     });
     viewEls.forEach((v) => { v.hidden = v.dataset.view !== name; });
     // Story mode starts again from the lone button each time it opens.
-    stage.hidden = true;
+    storyStream?.cancel();
+    panels.hidden = true;
     storyBtn.textContent = 'Tell me a story';
   }
 
@@ -394,34 +467,55 @@ const tabs = [
     bubble.style.setProperty('--origin', side === 'right' ? 'left top' : side === 'left' ? 'right top' : 'center top');
   }
 
-  function stream(paras: string[]) {
-    clearTimeout(timer);
-    story.replaceChildren();
+  interface Stream {
+    finish: () => void;
+    cancel: () => void;
+  }
+
+  /** Types `paras` into `target` a few characters at a time. */
+  function stream(target: HTMLElement, paras: string[], delay = 0): Stream {
+    let timer = 0;
+    target.replaceChildren();
     const els = paras.map((text) => {
       const p = document.createElement('p');
       p.dataset.text = text;
       return p;
     });
-    finish = () => {
+    const cancel = () => {
       clearTimeout(timer);
-      els.forEach((p) => { p.textContent = p.dataset.text!; });
-      story.replaceChildren(...els);
-      delete bubble.dataset.streaming;
+      delete target.dataset.streaming;
     };
-    if (reduceMotion) return finish();
-    bubble.dataset.streaming = '';
+    const finish = () => {
+      cancel();
+      els.forEach((p) => { p.textContent = p.dataset.text!; });
+      target.replaceChildren(...els);
+    };
+    if (reduceMotion) {
+      finish();
+      return { finish, cancel };
+    }
     let pi = 0, ci = 0;
     const tick = () => {
       if (pi >= els.length) return finish();
+      target.dataset.streaming = '';
       const p = els[pi];
-      if (ci === 0) story.append(p);
+      if (ci === 0) target.append(p);
       const text = p.dataset.text!;
       ci = Math.min(text.length, ci + 2);
       p.textContent = text.slice(0, ci);
       if (ci >= text.length) { pi++; ci = 0; timer = window.setTimeout(tick, CHAR_MS * 12); }
       else timer = window.setTimeout(tick, CHAR_MS);
     };
-    tick();
+    timer = window.setTimeout(tick, delay);
+    return { finish, cancel };
+  }
+
+  function storyOf(shot: Element) {
+    const tpl = shot.querySelector<HTMLTemplateElement>('.shot__story')!;
+    return {
+      caption: shot.querySelector<HTMLElement>('.shot__btn')!.dataset.caption!,
+      paras: Array.from(tpl.content.querySelectorAll('p'), (p) => p.textContent ?? ''),
+    };
   }
 
   /** Opens the bubble beside `el` with the caption and story of `shot`. */
@@ -429,18 +523,17 @@ const tabs = [
     close();
     anchor = el;
     el.setAttribute('aria-expanded', 'true');
-    meta.textContent = shot.querySelector<HTMLElement>('.shot__btn')!.dataset.caption!;
-    const tpl = shot.querySelector<HTMLTemplateElement>('.shot__story')!;
-    const paras = Array.from(tpl.content.querySelectorAll('p'), (p) => p.textContent ?? '');
+    const { caption, paras } = storyOf(shot);
+    meta.textContent = caption;
     bubble.hidden = false;
     bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = '';
     story.replaceChildren();
     place(el);
-    stream(paras);
+    bubbleStream = stream(story, paras);
   }
 
   function close() {
-    clearTimeout(timer);
+    bubbleStream?.cancel();
     bubble.hidden = true;
     anchor?.setAttribute('aria-expanded', 'false');
     anchor = null;
@@ -470,24 +563,120 @@ const tabs = [
     return bag.pop()!;
   }
 
-  storyBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const shot = nextShot();
+  /** Moves `el` from its old position to its new one after a layout change. */
+  function slideFrom(el: HTMLElement, before: DOMRect) {
+    const dy = before.top - el.getBoundingClientRect().top;
+    if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: ms(700), easing: EASE });
+  }
+
+  const stacked = matchMedia('(max-width: 36rem)');
+
+  /** Height that shows the photo at full column width, capped so the button stays on screen. */
+  function panelHeight(w: number, h: number) {
+    const colWidth = (panels.clientWidth - 20) * 0.65;
+    return Math.round(Math.min(Math.max(colWidth * (h / w), 280), innerHeight * 0.52));
+  }
+
+  function fitPanels(animate: boolean) {
+    if (stacked.matches) {
+      panels.style.height = '';
+      return;
+    }
+    const from = panels.offsetHeight;
+    const to = panelHeight(Number(stageImg.getAttribute('width')), Number(stageImg.getAttribute('height')));
+    panels.style.height = `${to}px`;
+    if (animate && from !== to) {
+      panels.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: ms(700), easing: EASE });
+    }
+  }
+
+  /** Scrolls just enough to bring the button into view once the panels settle. */
+  function revealButton() {
+    setTimeout(() => {
+      const overflow = storyBtn.getBoundingClientRect().bottom + 24 - innerHeight;
+      if (overflow > 0) scrollBy({ top: overflow, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }, ms(720));
+  }
+
+  async function loadPhoto(shot: Element) {
     const thumb = shot.querySelector<HTMLImageElement>('.shot__img')!;
-    stageImg.src = shot.querySelector<HTMLButtonElement>('.shot__btn')!.dataset.full!;
+    const next = new Image();
+    next.src = shot.querySelector<HTMLButtonElement>('.shot__btn')!.dataset.full!;
+    await next.decode().catch(() => {});
+    stageImg.src = next.src;
     stageImg.alt = thumb.alt;
     stageImg.setAttribute('width', thumb.getAttribute('width')!);
     stageImg.setAttribute('height', thumb.getAttribute('height')!);
-    stage.hidden = false;
-    storyBtn.textContent = 'Tell me another';
-    open(stageImg, shot);
+  }
+
+  async function firstStory(shot: Element) {
+    const { caption, paras } = storyOf(shot);
+    await loadPhoto(shot);
+    storyMeta.textContent = caption;
+    storyBody.replaceChildren();
+    const btnBefore = storyBtn.getBoundingClientRect();
+    panels.hidden = false;
+    fitPanels(false);
+    slideFrom(storyBtn, btnBefore);
+    photoCol.animate(
+      [{ opacity: 0, transform: 'translateY(24px) scale(0.96)' }, { opacity: 1, transform: 'none' }],
+      { duration: ms(800), easing: EASE, fill: 'backwards' },
+    );
+    textCol.animate(
+      [{ opacity: 0, transform: 'translateX(-40px)' }, { opacity: 1, transform: 'none' }],
+      { duration: ms(800), delay: ms(180), easing: EASE, fill: 'backwards' },
+    );
+    storyStream = stream(storyBody, paras, ms(650));
+    revealButton();
+  }
+
+  async function nextStory(shot: Element) {
+    const { caption, paras } = storyOf(shot);
+    storyStream?.cancel();
+    const out = { duration: ms(220), easing: 'ease-in', fill: 'forwards' as const };
+    await Promise.all([
+      stageImg.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.98)' }], out).finished,
+      storyScroll.animate([{ opacity: 1 }, { opacity: 0 }], out).finished,
+      loadPhoto(shot),
+    ]);
+    storyMeta.textContent = caption;
+    storyBody.replaceChildren();
+    storyScroll.scrollTop = 0;
+    fitPanels(true);
+    stageImg.getAnimations().forEach((a) => a.cancel());
+    storyScroll.getAnimations().forEach((a) => a.cancel());
+    stageImg.animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: ms(700), easing: EASE });
+    storyScroll.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms(400), easing: EASE });
+    storyStream = stream(storyBody, paras, ms(250));
+    revealButton();
+  }
+
+  let busy = false;
+  storyBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (busy) return;
+    busy = true;
+    const shot = nextShot();
+    try {
+      if (panels.hidden) await firstStory(shot);
+      else await nextStory(shot);
+      storyBtn.textContent = 'Tell me another';
+    } finally {
+      busy = false;
+    }
   });
 
+  // A click on the story text skips to the end of it.
+  textCol.addEventListener('click', (e) => { e.stopPropagation(); storyStream?.finish(); });
+
   // A click inside the bubble skips to the full story; a click elsewhere closes it.
-  bubble.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
+  bubble.addEventListener('click', (e) => { e.stopPropagation(); bubbleStream?.finish(); });
   document.addEventListener('click', () => { if (anchor) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && anchor) { anchor.focus(); close(); } });
-  addEventListener('resize', () => { if (anchor) place(anchor); });
+  addEventListener('resize', () => {
+    if (anchor) place(anchor);
+    if (!panels.hidden) fitPanels(false);
+  });
 
   route(location.hash.slice(1));
 </script>
