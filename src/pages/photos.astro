@@ -56,12 +56,8 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
                 />
               </button>
               <p class="shot__caption">{p.place} · {date(p.takenAt)}</p>
-              <template class="shot__detail">
-                <img class="detail__img" src={p.src} alt={p.alt} width={p.width} height={p.height} />
-                <p class="detail__meta">{p.place} · {date(p.takenAt)}</p>
-                <div class="detail__story">
-                  {paragraphs(p.story).map((para) => <p>{para}</p>)}
-                </div>
+              <template class="shot__story">
+                {paragraphs(p.story).map((para) => <p>{para}</p>)}
               </template>
             </li>
           ))}
@@ -70,17 +66,10 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
     ))}
   </article>
 
-  <dialog class="panel" id="panel" aria-label="Photo story">
-    <div class="panel__bar">
-      <span class="panel__count" id="panel-count"></span>
-      <span class="panel__actions">
-        <button class="panel__btn" type="button" data-step="-1" aria-label="Previous photo">&#8249;</button>
-        <button class="panel__btn" type="button" data-step="1" aria-label="Next photo">&#8250;</button>
-        <button class="panel__btn" type="button" data-close aria-label="Close">&times;</button>
-      </span>
-    </div>
-    <div class="panel__body" id="panel-body"></div>
-  </dialog>
+  <aside class="bubble" id="bubble" hidden>
+    <p class="bubble__meta" id="bubble-meta"></p>
+    <div class="bubble__story" id="bubble-story" aria-live="polite"></div>
+  </aside>
 </Base>
 
 <style>
@@ -169,99 +158,94 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
     color: var(--muted-ink);
   }
 
-  /* ---- story panel ----------------------------------------------------- */
-  .panel {
-    position: fixed;
-    inset: 0 0 0 auto;
-    margin: 0;
-    padding: 0;
-    width: min(100%, 460px);
-    max-width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    border: 0;
-    border-left: 1px solid var(--ink);
+  .shot__btn[aria-expanded='true'] {
+    outline: 2px solid hsl(var(--accent));
+    outline-offset: 3px;
+  }
+
+  /* ---- story bubble ---------------------------------------------------- */
+  .bubble {
+    --tail: 10px;
+    position: absolute;
+    z-index: 10;
+    width: min(320px, calc(100vw - 2rem));
+    padding: 1rem 1.125rem;
     background: var(--paper);
     color: var(--ink);
-    overflow-y: auto;
+    border: 1px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--rule);
+    animation: bubble-in 160ms ease-out;
+    transform-origin: var(--origin, left top);
   }
-  .panel[open] {
-    animation: panel-in 220ms ease-out;
+  @keyframes bubble-in {
+    from { opacity: 0; transform: scale(0.94); }
   }
-  .panel::backdrop {
-    background: hsl(var(--foreground) / 0.25);
+  /* The tail is a rotated square with two borders, placed on the side that faces the photo. */
+  .bubble::before {
+    content: '';
+    position: absolute;
+    width: calc(var(--tail) * 1.4);
+    height: calc(var(--tail) * 1.4);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    border-top: 0;
+    border-right: 0;
   }
-  @keyframes panel-in {
-    from { transform: translateX(100%); }
-    to { transform: none; }
+  .bubble[data-side='right']::before {
+    left: calc(var(--tail) * -0.75);
+    top: var(--tail-at, 24px);
+    transform: rotate(45deg);
+  }
+  .bubble[data-side='left']::before {
+    right: calc(var(--tail) * -0.75);
+    top: var(--tail-at, 24px);
+    transform: rotate(-135deg);
+  }
+  .bubble[data-side='below']::before {
+    top: calc(var(--tail) * -0.75);
+    left: var(--tail-at, 24px);
+    transform: rotate(135deg);
+  }
+  .bubble__meta {
+    margin: 0 0 0.625rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--muted-ink);
+  }
+  .bubble__story :global(p) {
+    margin: 0 0 0.75em;
+    line-height: 1.6;
+  }
+  .bubble__story :global(p:last-child) {
+    margin-bottom: 0;
+  }
+  .bubble[data-streaming] .bubble__story :global(p:last-child)::after {
+    content: '▍';
+    margin-left: 1px;
+    color: hsl(var(--accent));
+    animation: caret 0.9s steps(1) infinite;
+  }
+  @keyframes caret {
+    50% { opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .panel[open] { animation: none; }
-  }
-  .panel__bar {
-    position: sticky;
-    top: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 1.25rem;
-    background: var(--paper);
-    border-bottom: 1px solid var(--rule);
-  }
-  .panel__count {
-    font-family: var(--font-mono);
-    font-size: var(--step--1);
-    color: var(--muted-ink);
-  }
-  .panel__actions {
-    display: flex;
-    gap: 0.5rem;
-  }
-  .panel__btn {
-    width: 2rem;
-    height: 2rem;
-    font-family: var(--font-mono);
-    font-size: 1.125rem;
-    line-height: 1;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--ink);
-  }
-  .panel__btn:hover {
-    color: hsl(var(--accent-foreground));
-    background: hsl(var(--accent));
-  }
-  .panel__body {
-    padding: 1.25rem 1.25rem 3rem;
-  }
-  .panel__body :global(.detail__img) {
-    display: block;
-    width: 100%;
-    height: auto;
-    border: 1px solid var(--ink);
-  }
-  .panel__body :global(.detail__meta) {
-    margin: 0.75rem 0 1.5rem;
-    font-family: var(--font-mono);
-    font-size: var(--step--1);
-    color: var(--muted-ink);
-  }
-  .panel__body :global(.detail__story p) {
-    margin: 0 0 1em;
-    line-height: 1.7;
+    .bubble { animation: none; }
   }
 </style>
 
 <script>
   const albumLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.album'));
   const views = Array.from(document.querySelectorAll<HTMLElement>('[data-album-view]'));
-  const panel = document.querySelector<HTMLDialogElement>('#panel')!;
-  const body = document.querySelector<HTMLElement>('#panel-body')!;
-  const count = document.querySelector<HTMLElement>('#panel-count')!;
-  const steps = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-step]'));
+  const bubble = document.querySelector<HTMLElement>('#bubble')!;
+  const meta = document.querySelector<HTMLElement>('#bubble-meta')!;
+  const story = document.querySelector<HTMLElement>('#bubble-story')!;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GAP = 16;
+  const CHAR_MS = 14;
 
-  let shots: HTMLButtonElement[] = [];
-  let current = 0;
+  let active: HTMLButtonElement | null = null;
+  let timer = 0;
+  let finish: () => void = () => {};
 
   function selectAlbum(id: string) {
     if (!views.some((v) => v.dataset.albumView === id)) id = views[0].dataset.albumView!;
@@ -272,44 +256,104 @@ const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()
     });
   }
 
-  function show(i: number) {
-    current = (i + shots.length) % shots.length;
-    const tpl = shots[current].closest('.shot')!.querySelector<HTMLTemplateElement>('.shot__detail')!;
-    body.replaceChildren(tpl.content.cloneNode(true));
-    count.textContent = `${current + 1} / ${shots.length}`;
-    steps.forEach((s) => { s.hidden = shots.length < 2; });
-    panel.scrollTop = 0;
+  function place(btn: HTMLButtonElement) {
+    const r = btn.getBoundingClientRect();
+    const w = bubble.offsetWidth;
+    const sx = scrollX, sy = scrollY;
+    let side: 'right' | 'left' | 'below';
+    let x: number, y: number;
+    if (r.right + GAP + w <= innerWidth - 8) {
+      side = 'right'; x = r.right + GAP; y = r.top + 12;
+    } else if (r.left - GAP - w >= 8) {
+      side = 'left'; x = r.left - GAP - w; y = r.top + 12;
+    } else {
+      side = 'below';
+      x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+      y = r.top + Math.min(r.height * 0.6, 220);
+    }
+    bubble.dataset.side = side;
+    bubble.style.left = `${x + sx}px`;
+    bubble.style.top = `${y + sy}px`;
+    bubble.style.setProperty('--tail-at', side === 'below' ? `${r.left + r.width / 2 - x - 7}px` : '24px');
+    bubble.style.setProperty('--origin', side === 'right' ? 'left top' : side === 'left' ? 'right top' : 'center top');
+  }
+
+  function stream(paras: string[]) {
+    clearTimeout(timer);
+    story.replaceChildren();
+    const els = paras.map((text) => {
+      const p = document.createElement('p');
+      p.dataset.text = text;
+      return p;
+    });
+    finish = () => {
+      clearTimeout(timer);
+      els.forEach((p) => { p.textContent = p.dataset.text!; });
+      story.replaceChildren(...els);
+      delete bubble.dataset.streaming;
+    };
+    if (reduceMotion) return finish();
+    bubble.dataset.streaming = '';
+    let pi = 0, ci = 0;
+    const tick = () => {
+      if (pi >= els.length) return finish();
+      const p = els[pi];
+      if (ci === 0) story.append(p);
+      const text = p.dataset.text!;
+      ci = Math.min(text.length, ci + 2);
+      p.textContent = text.slice(0, ci);
+      if (ci >= text.length) { pi++; ci = 0; timer = window.setTimeout(tick, CHAR_MS * 12); }
+      else timer = window.setTimeout(tick, CHAR_MS);
+    };
+    tick();
+  }
+
+  function open(btn: HTMLButtonElement) {
+    active?.setAttribute('aria-expanded', 'false');
+    active = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    const shot = btn.closest('.shot')!;
+    meta.textContent = shot.querySelector('.shot__caption')!.textContent;
+    const tpl = shot.querySelector<HTMLTemplateElement>('.shot__story')!;
+    const paras = Array.from(tpl.content.querySelectorAll('p'), (p) => p.textContent ?? '');
+    bubble.hidden = false;
+    // Restart the entry animation when the bubble moves to another photo.
+    bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = '';
+    story.replaceChildren();
+    place(btn);
+    stream(paras);
+  }
+
+  function close() {
+    clearTimeout(timer);
+    bubble.hidden = true;
+    active?.setAttribute('aria-expanded', 'false');
+    active = null;
   }
 
   albumLinks.forEach((a) => {
     a.addEventListener('click', (e) => {
       e.preventDefault();
+      close();
       history.replaceState(null, '', `#${a.dataset.album}`);
       selectAlbum(a.dataset.album!);
     });
   });
 
   document.querySelectorAll<HTMLButtonElement>('.shot__btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      shots = Array.from(document.querySelectorAll<HTMLButtonElement>(`.shot__btn[data-album="${btn.dataset.album}"]`));
-      show(Number(btn.dataset.index));
-      panel.showModal();
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (active === btn) close();
+      else open(btn);
     });
   });
 
-  steps.forEach((s) => s.addEventListener('click', () => show(current + Number(s.dataset.step))));
-  panel.querySelector('[data-close]')!.addEventListener('click', () => panel.close());
-
-  // A click on the backdrop (outside the panel box) closes it.
-  panel.addEventListener('click', (e) => {
-    const r = panel.getBoundingClientRect();
-    if (e.clientX < r.left) panel.close();
-  });
-
-  panel.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1); }
-  });
+  // A click inside the bubble skips to the full story; a click elsewhere closes it.
+  bubble.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
+  document.addEventListener('click', () => { if (active) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && active) { active.focus(); close(); } });
+  addEventListener('resize', () => { if (active) place(active); });
 
   selectAlbum(location.hash.slice(1));
 </script>
