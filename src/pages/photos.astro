@@ -65,7 +65,7 @@ const tabs = [
 
     <section class="view story" id="view-story" role="tabpanel" aria-labelledby="tab-story" data-view="story" hidden>
       <button class="story__btn" type="button" id="story-btn">Tell me a story</button>
-      <div class="log" id="story-log" role="status" hidden>
+      <div class="log" id="story-log" role="status" data-off>
         <span class="log__label">Log</span>
         <span class="log__reels" aria-hidden="true">
           <span class="log__reel"><span class="log__strip"><span>0</span></span></span>
@@ -75,7 +75,7 @@ const tabs = [
         <span class="log__sep" aria-hidden="true">—</span>
         <span class="log__name" id="log-name"></span>
       </div>
-      <div class="story__panels" id="story-panels" hidden>
+      <div class="story__panels" id="story-panels" data-off>
         <div class="story__col" id="story-photo-col">
           <figure class="story__photo box">
             <img class="story__img" id="story-img" src="" alt="" />
@@ -191,18 +191,15 @@ const tabs = [
   }
 
   /* ---- story mode ------------------------------------------------------ */
+  /* Every part keeps its place; parts not in use are invisible, so nothing shifts. */
   .story {
-    min-height: 50vh;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2rem;
-    padding: 2rem 0;
+    align-items: flex-start;
+    gap: 1.5rem;
   }
-  /* After the first story, the button stays at the top instead of the center. */
-  .story[data-active] {
-    justify-content: flex-start;
+  .story [data-off] {
+    visibility: hidden;
   }
   .story[hidden] {
     display: none;
@@ -217,9 +214,6 @@ const tabs = [
     font-size: clamp(1.125rem, 1rem + 0.8vw, 1.5rem);
     font-weight: 600;
     letter-spacing: -0.01em;
-  }
-  .log[hidden] {
-    display: none;
   }
   .log__reels {
     display: inline-flex;
@@ -257,16 +251,12 @@ const tabs = [
   .log[data-settled] .log__name {
     opacity: 1;
   }
-  /* JS sets the height from the photo's aspect ratio on wide screens. */
   .story__panels {
     width: 100%;
-    height: 420px;
+    height: clamp(320px, 55vh, 540px);
     display: grid;
     grid-template-columns: 65fr 35fr;
     gap: 1.25rem;
-  }
-  .story__panels[hidden] {
-    display: none;
   }
   /* The columns carry the animations: a transform on a .box itself would paint its dotted shadow over it. */
   .story__col {
@@ -397,11 +387,7 @@ const tabs = [
       grid-template-columns: 1fr;
     }
     .story__photo {
-      height: auto;
-    }
-    .story__img {
-      height: auto;
-      max-height: 55vh;
+      height: 45vh;
     }
     .story__scroll {
       max-height: 40vh;
@@ -434,7 +420,6 @@ const tabs = [
   const storyBody = document.querySelector<HTMLElement>('#story-body')!;
   const storyScroll = document.querySelector<HTMLElement>('#story-scroll')!;
   const logEl = document.querySelector<HTMLElement>('#story-log')!;
-  const storyView = document.querySelector<HTMLElement>('#view-story')!;
   const logName = document.querySelector<HTMLElement>('#log-name')!;
   const strips = Array.from(logEl.querySelectorAll<HTMLElement>('.log__strip'));
   const storyBtn = document.querySelector<HTMLButtonElement>('#story-btn')!;
@@ -465,9 +450,8 @@ const tabs = [
     viewEls.forEach((v) => { v.hidden = v.dataset.view !== name; });
     // Story mode starts again from the lone button each time it opens.
     storyStream?.cancel();
-    panels.hidden = true;
-    logEl.hidden = true;
-    delete storyView.dataset.active;
+    panels.dataset.off = '';
+    logEl.dataset.off = '';
   }
 
   function selectAlbum(id: string) {
@@ -634,41 +618,6 @@ const tabs = [
     return bag.pop()!;
   }
 
-  /** Moves `el` from its old position to its new one after a layout change. */
-  function slideFrom(el: HTMLElement, before: DOMRect) {
-    const dy = before.top - el.getBoundingClientRect().top;
-    if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: ms(700), easing: EASE });
-  }
-
-  const stacked = matchMedia('(max-width: 36rem)');
-
-  /** Height that shows the photo at full column width, capped so the button stays on screen. */
-  function panelHeight(w: number, h: number) {
-    const colWidth = (panels.clientWidth - 20) * 0.65;
-    return Math.round(Math.min(Math.max(colWidth * (h / w), 280), innerHeight * 0.6));
-  }
-
-  function fitPanels(animate: boolean) {
-    if (stacked.matches) {
-      panels.style.height = '';
-      return;
-    }
-    const from = panels.offsetHeight;
-    const to = panelHeight(Number(stageImg.getAttribute('width')), Number(stageImg.getAttribute('height')));
-    panels.style.height = `${to}px`;
-    if (animate && from !== to) {
-      panels.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: ms(700), easing: EASE });
-    }
-  }
-
-  /** Scrolls just enough to bring the bottom of the panels into view once they settle. */
-  function revealPanels() {
-    setTimeout(() => {
-      const overflow = panels.getBoundingClientRect().bottom + 24 - innerHeight;
-      if (overflow > 0) scrollBy({ top: overflow, behavior: reduceMotion ? 'auto' : 'smooth' });
-    }, ms(720));
-  }
-
   async function loadPhoto(shot: Element) {
     const thumb = shot.querySelector<HTMLImageElement>('.shot__img')!;
     const next = new Image();
@@ -710,65 +659,45 @@ const tabs = [
     }));
   }
 
-  /** Fades the panels out and removes them from the layout. */
-  async function hidePanels() {
-    if (panels.hidden) return;
-    storyStream?.cancel();
-    await panels.animate(
-      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px)' }],
-      { duration: ms(260), easing: 'ease-in', fill: 'forwards' },
-    ).finished;
-    const btnBefore = storyBtn.getBoundingClientRect();
-    panels.hidden = true;
-    panels.getAnimations().forEach((a) => a.cancel());
-    slideFrom(storyBtn, btnBefore);
-  }
+  const fade = (el: HTMLElement, from: number, to: number, duration: number) =>
+    el.animate([{ opacity: from }, { opacity: to }], { duration: ms(duration), easing: EASE, fill: 'backwards' }).finished;
 
-  function showPanels(caption: string, paras: string[]) {
-    storyMeta.textContent = caption;
-    storyBody.replaceChildren();
-    storyScroll.scrollTop = 0;
-    const btnBefore = storyBtn.getBoundingClientRect();
-    panels.hidden = false;
-    fitPanels(false);
-    slideFrom(storyBtn, btnBefore);
-    photoCol.animate(
-      [{ opacity: 0, transform: 'translateY(24px) scale(0.96)' }, { opacity: 1, transform: 'none' }],
-      { duration: ms(800), easing: EASE, fill: 'backwards' },
-    );
-    textCol.animate(
-      [{ opacity: 0, transform: 'translateX(-40px)' }, { opacity: 1, transform: 'none' }],
-      { duration: ms(800), delay: ms(180), easing: EASE, fill: 'backwards' },
-    );
-    storyStream = stream(storyBody, paras, ms(650));
-    revealPanels();
-  }
-
-  /** Spins up the photo's log number, then opens the photo and story panels. */
+  /** Spins up the photo's log number, then fades in the photo and story panels. */
   async function tellStory(shot: Element) {
     const { caption, paras, log, title } = storyOf(shot);
     const photo = loadPhoto(shot);
-    await hidePanels();
+
+    storyStream?.cancel();
+    if (!('off' in panels.dataset)) {
+      // Hold the faded state until the panels are hidden, so they do not flash back.
+      const out = panels.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(250), easing: 'ease-in', fill: 'forwards' });
+      await out.finished;
+      panels.dataset.off = '';
+      out.cancel();
+    }
 
     delete logEl.dataset.settled;
     logEl.removeAttribute('aria-label');
-    if (logEl.hidden) {
-      const btnBefore = storyBtn.getBoundingClientRect();
-      logEl.hidden = false;
-      storyView.dataset.active = '';
-      slideFrom(storyBtn, btnBefore);
-      logEl.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: ms(500), easing: EASE });
+    if ('off' in logEl.dataset) {
+      delete logEl.dataset.off;
+      fade(logEl, 0, 1, 400);
     }
 
     await spin(log);
     logName.textContent = title;
     logEl.dataset.settled = '';
     logEl.setAttribute('aria-label', `Log ${String(log).padStart(3, '0')}, ${title}`);
-    logName.animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: ms(450), easing: EASE });
+    fade(logName, 0, 1, 400);
 
     await photo;
-    await new Promise((r) => setTimeout(r, ms(350)));
-    showPanels(caption, paras);
+    await new Promise((r) => setTimeout(r, ms(300)));
+    storyMeta.textContent = caption;
+    storyBody.replaceChildren();
+    storyScroll.scrollTop = 0;
+    delete panels.dataset.off;
+    fade(photoCol, 0, 1, 700);
+    fade(textCol, 0, 1, 700);
+    storyStream = stream(storyBody, paras, ms(450));
   }
 
   storyBtn.addEventListener('click', async (e) => {
@@ -790,7 +719,6 @@ const tabs = [
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && anchor) { anchor.focus(); close(); } });
   addEventListener('resize', () => {
     if (anchor) place(anchor);
-    if (!panels.hidden) fitPanels(false);
   });
 
   route(location.hash.slice(1));
