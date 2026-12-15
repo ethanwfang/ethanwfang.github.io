@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 ## Project
 
-Single-page personal site for Ethan Fang, built with **Astro 5** (`astro.config.mjs`, no UI framework — just `.astro` components and plain CSS). Deployed at `https://ethanfang.com`.
+Single-page personal site for Ethan Fang, built with **Astro 5** (`astro.config.mjs`, no UI framework — just `.astro` components and plain CSS). Deployed to GitHub Pages at `https://ethanwfang.github.io`.
 
 The visual language follows turbopuffer.com: JetBrains Mono for headings and UI chrome, Space Grotesk for prose, a cool near-white page with near-black ink and a single peach accent, square 1px-bordered panels, and a dotted block offset behind them in place of a blurred shadow.
 
@@ -24,7 +24,8 @@ Other scripts: `npm run build` (static output to `dist/`), `npm run preview` (se
 - `src/layouts/Base.astro` — shared `<html>` shell. Imports `src/styles/global.css`, renders a `<slot />`, then `Footer`.
 - `src/components/` — `Footer`, `Logo`.
 - `src/data/` — typed content arrays (`projects.ts`, `research.ts`, `work.ts`, `gallery.ts`) consumed by `index.astro`.
-- `public/calligraphy.png` — served verbatim at `/calligraphy.png` (used as both favicon and hero image).
+- `public/calligraphy.png` — the hero image, served at `/calligraphy.png`.
+- `public/favicon.svg` — the favicon, linked from `Base.astro`.
 - `public/dotted.svg` — the 7x13 dot tile behind every `.box`.
 
 ## Editing content
