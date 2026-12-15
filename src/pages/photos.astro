@@ -429,7 +429,7 @@ const tabs = [
     close();
     anchor = el;
     el.setAttribute('aria-expanded', 'true');
-    meta.textContent = shot.querySelector('.shot__caption')!.textContent;
+    meta.textContent = shot.querySelector<HTMLElement>('.shot__btn')!.dataset.caption!;
     const tpl = shot.querySelector<HTMLTemplateElement>('.shot__story')!;
     const paras = Array.from(tpl.content.querySelectorAll('p'), (p) => p.textContent ?? '');
     bubble.hidden = false;
