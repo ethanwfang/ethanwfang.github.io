@@ -13,22 +13,20 @@ export interface Photo {
   /** ISO date, YYYY-MM-DD. */
   takenAt: string;
   place: string;
-  trip: string;
+  /** Plain text; a blank line starts a new paragraph. */
+  story: string;
 }
 
-export interface Trip {
-  name: string;
+export interface Album {
+  /** URL hash for the album, e.g. "japan-spring-2025". */
+  id: string;
+  place: string;
+  season: string;
+  year: number;
   photos: Photo[];
 }
 
-export const photos: Photo[] = manifest;
-
-/** Photos grouped by trip, newest trip first, oldest photo first within a trip. */
-export function tripsByDate(list: Photo[] = photos): Trip[] {
-  const sorted = [...list].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
-  const trips = new Map<string, Photo[]>();
-  for (const p of sorted) trips.set(p.trip, [...(trips.get(p.trip) ?? []), p]);
-  return [...trips]
-    .map(([name, photos]) => ({ name, photos }))
-    .sort((a, b) => b.photos[0].takenAt.localeCompare(a.photos[0].takenAt));
-}
+/** Albums newest first, photos oldest first within an album. */
+export const albums: Album[] = manifest.albums
+  .map((a) => ({ ...a, photos: [...a.photos].sort((x, y) => x.takenAt.localeCompare(y.takenAt)) }))
+  .sort((a, b) => b.photos[0].takenAt.localeCompare(a.photos[0].takenAt));

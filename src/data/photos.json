@@ -1,62 +1,80 @@
-[
-  {
-    "src": "/photos/examples/kyoto-01.webp",
-    "thumb": "/photos/examples/kyoto-01-thumb.webp",
-    "alt": "Example: hills at sunset",
-    "width": 1600,
-    "height": 1067,
-    "takenAt": "2025-04-03",
-    "place": "Kyoto, Japan",
-    "trip": "Japan, spring 2025"
-  },
-  {
-    "src": "/photos/examples/kyoto-02.webp",
-    "thumb": "/photos/examples/kyoto-02-thumb.webp",
-    "alt": "Example: blue ridge in the morning",
-    "width": 1067,
-    "height": 1600,
-    "takenAt": "2025-04-04",
-    "place": "Kyoto, Japan",
-    "trip": "Japan, spring 2025"
-  },
-  {
-    "src": "/photos/examples/kyoto-03.webp",
-    "thumb": "/photos/examples/kyoto-03-thumb.webp",
-    "alt": "Example: warm valley at noon",
-    "width": 1600,
-    "height": 1067,
-    "takenAt": "2025-04-06",
-    "place": "Nara, Japan",
-    "trip": "Japan, spring 2025"
-  },
-  {
-    "src": "/photos/examples/lisbon-01.webp",
-    "thumb": "/photos/examples/lisbon-01-thumb.webp",
-    "alt": "Example: coast at dusk",
-    "width": 1600,
-    "height": 1200,
-    "takenAt": "2024-09-12",
-    "place": "Lisbon, Portugal",
-    "trip": "Portugal, fall 2024"
-  },
-  {
-    "src": "/photos/examples/lisbon-02.webp",
-    "thumb": "/photos/examples/lisbon-02-thumb.webp",
-    "alt": "Example: sea and cliffs",
-    "width": 1200,
-    "height": 1600,
-    "takenAt": "2024-09-14",
-    "place": "Sintra, Portugal",
-    "trip": "Portugal, fall 2024"
-  },
-  {
-    "src": "/photos/examples/lisbon-03.webp",
-    "thumb": "/photos/examples/lisbon-03-thumb.webp",
-    "alt": "Example: sandstone ridge",
-    "width": 1600,
-    "height": 900,
-    "takenAt": "2024-09-15",
-    "place": "Lisbon, Portugal",
-    "trip": "Portugal, fall 2024"
-  }
-]
+{
+  "albums": [
+    {
+      "id": "japan-spring-2025",
+      "place": "Japan",
+      "season": "Spring",
+      "year": 2025,
+      "photos": [
+        {
+          "src": "/photos/examples/kyoto-01.webp",
+          "thumb": "/photos/examples/kyoto-01-thumb.webp",
+          "alt": "Example: hills at sunset",
+          "width": 1600,
+          "height": 1067,
+          "takenAt": "2025-04-03",
+          "place": "Kyoto, Japan",
+          "story": "We got off the train an hour before sunset and walked up past the last row of houses. The light went orange fast, and the hills turned flat and dark against it.\n\nThis is a placeholder story. Replace it with your own."
+        },
+        {
+          "src": "/photos/examples/kyoto-02.webp",
+          "thumb": "/photos/examples/kyoto-02-thumb.webp",
+          "alt": "Example: blue ridge in the morning",
+          "width": 1067,
+          "height": 1600,
+          "takenAt": "2025-04-04",
+          "place": "Kyoto, Japan",
+          "story": "A cold, clear morning. The mist sat in the valley until about nine and then burned off all at once."
+        },
+        {
+          "src": "/photos/examples/kyoto-03.webp",
+          "thumb": "/photos/examples/kyoto-03-thumb.webp",
+          "alt": "Example: warm valley at noon",
+          "width": 1600,
+          "height": 1067,
+          "takenAt": "2025-04-06",
+          "place": "Nara, Japan",
+          "story": "Lunch on a bench in Nara, with deer that were far too interested in the bag."
+        }
+      ]
+    },
+    {
+      "id": "portugal-fall-2024",
+      "place": "Portugal",
+      "season": "Fall",
+      "year": 2024,
+      "photos": [
+        {
+          "src": "/photos/examples/lisbon-01.webp",
+          "thumb": "/photos/examples/lisbon-01-thumb.webp",
+          "alt": "Example: coast at dusk",
+          "width": 1600,
+          "height": 1200,
+          "takenAt": "2024-09-12",
+          "place": "Lisbon, Portugal",
+          "story": "The first evening in Lisbon. We followed the noise down to the water and stayed until the light was gone."
+        },
+        {
+          "src": "/photos/examples/lisbon-02.webp",
+          "thumb": "/photos/examples/lisbon-02-thumb.webp",
+          "alt": "Example: sea and cliffs",
+          "width": 1200,
+          "height": 1600,
+          "takenAt": "2024-09-14",
+          "place": "Sintra, Portugal",
+          "story": "Sintra in the fog. The cliffs show up for a few seconds at a time and then disappear again."
+        },
+        {
+          "src": "/photos/examples/lisbon-03.webp",
+          "thumb": "/photos/examples/lisbon-03-thumb.webp",
+          "alt": "Example: sandstone ridge",
+          "width": 1600,
+          "height": 900,
+          "takenAt": "2024-09-15",
+          "place": "Lisbon, Portugal",
+          "story": "Last day. Hot, slow, and no plan, which was the plan."
+        }
+      ]
+    }
+  ]
+}

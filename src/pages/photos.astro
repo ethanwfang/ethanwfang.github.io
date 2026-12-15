@@ -1,12 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import '../styles/post.css';
-import { tripsByDate } from '../data/photos';
+import { albums } from '../data/photos';
 
-const trips = tripsByDate();
 const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const date = (iso: string) => fmt.format(new Date(iso));
-let index = 0;
+const paragraphs = (story: string) => story.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 ---
 
 <Base title="Ethan Fang, Photos" description="Photos from my travels.">
@@ -15,54 +14,72 @@ let index = 0;
 
     <header class="post__header">
       <h1 class="post__title">Photos</h1>
-      <p class="post__subtitle">Places I have been.</p>
     </header>
 
-    {trips.map((trip) => (
-      <section class="trip">
-        <h2 class="label">{trip.name}</h2>
+    <nav class="albums" aria-label="Albums">
+      {albums.map((a, i) => (
+        <a
+          href={`#${a.id}`}
+          class="album"
+          data-album={a.id}
+          aria-current={i === 0 ? 'true' : undefined}
+        >
+          <img src={a.photos[0].thumb} alt="" class="album__cover" width="56" height="56" />
+          <span class="album__text">
+            <span class="album__place">{a.place}</span>
+            <span class="album__when">{a.season} {a.year} · {a.photos.length}</span>
+          </span>
+        </a>
+      ))}
+    </nav>
+
+    {albums.map((a, i) => (
+      <section class="album-view" data-album-view={a.id} aria-label={`${a.place}, ${a.season} ${a.year}`} hidden={i > 0}>
         <ul class="shots">
-          {trip.photos.map((p) => {
-            const i = index++;
-            const caption = `${p.place} · ${date(p.takenAt)}`;
-            return (
-              <li class="shot">
-                <button
-                  class="shot__btn box"
-                  type="button"
-                  data-index={i}
-                  data-full={p.src}
-                  data-alt={p.alt}
-                  data-caption={caption}
-                  aria-label={`Open photo: ${p.alt}`}
-                >
-                  <img
-                    src={p.thumb}
-                    alt={p.alt}
-                    width={p.width}
-                    height={p.height}
-                    loading="lazy"
-                    decoding="async"
-                    class="shot__img"
-                  />
-                </button>
-                <p class="shot__caption">{caption}</p>
-              </li>
-            );
-          })}
+          {a.photos.map((p, j) => (
+            <li class="shot">
+              <button
+                class="shot__btn box"
+                type="button"
+                data-album={a.id}
+                data-index={j}
+                aria-label={`Open photo: ${p.alt}`}
+              >
+                <img
+                  src={p.thumb}
+                  alt={p.alt}
+                  width={p.width}
+                  height={p.height}
+                  loading="lazy"
+                  decoding="async"
+                  class="shot__img"
+                />
+              </button>
+              <p class="shot__caption">{p.place} · {date(p.takenAt)}</p>
+              <template class="shot__detail">
+                <img class="detail__img" src={p.src} alt={p.alt} width={p.width} height={p.height} />
+                <p class="detail__meta">{p.place} · {date(p.takenAt)}</p>
+                <div class="detail__story">
+                  {paragraphs(p.story).map((para) => <p>{para}</p>)}
+                </div>
+              </template>
+            </li>
+          ))}
         </ul>
       </section>
     ))}
   </article>
 
-  <dialog class="viewer" id="viewer" aria-label="Photo viewer">
-    <button class="viewer__btn viewer__close" type="button" data-close aria-label="Close">&times;</button>
-    <button class="viewer__btn viewer__nav viewer__nav--prev" type="button" data-step="-1" aria-label="Previous photo">&#8249;</button>
-    <figure class="viewer__figure">
-      <img class="viewer__img" id="viewer-img" src="" alt="" />
-      <figcaption class="viewer__caption" id="viewer-caption"></figcaption>
-    </figure>
-    <button class="viewer__btn viewer__nav viewer__nav--next" type="button" data-step="1" aria-label="Next photo">&#8250;</button>
+  <dialog class="panel" id="panel" aria-label="Photo story">
+    <div class="panel__bar">
+      <span class="panel__count" id="panel-count"></span>
+      <span class="panel__actions">
+        <button class="panel__btn" type="button" data-step="-1" aria-label="Previous photo">&#8249;</button>
+        <button class="panel__btn" type="button" data-step="1" aria-label="Next photo">&#8250;</button>
+        <button class="panel__btn" type="button" data-close aria-label="Close">&times;</button>
+      </span>
+    </div>
+    <div class="panel__body" id="panel-body"></div>
   </dialog>
 </Base>
 
@@ -71,14 +88,58 @@ let index = 0;
     width: min(100% - 2rem, 880px);
   }
 
-  .trip + .trip {
-    margin-top: 3.5rem;
+  /* ---- album picker ---------------------------------------------------- */
+  .albums {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 2.25rem;
+  }
+  .album {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 1rem 0.375rem 0.375rem;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .album:hover {
+    border-color: var(--ink);
+  }
+  .album[aria-current='true'] {
+    border-color: var(--ink);
+    background: hsl(var(--selection));
+  }
+  .album__cover {
+    display: block;
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+  }
+  .album__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+  }
+  .album__place {
+    font-weight: 600;
+  }
+  .album__when {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--muted-ink);
+  }
+  .album[aria-current='true'] .album__when {
+    color: hsl(var(--accent-foreground));
   }
 
+  /* ---- grid ------------------------------------------------------------ */
   /* Column layout keeps each photo's own aspect ratio. */
   .shots {
     list-style: none;
-    margin: 1.25rem 0 0;
+    margin: 0;
     padding: 0;
     columns: 3 220px;
     column-gap: 1.25rem;
@@ -108,103 +169,147 @@ let index = 0;
     color: var(--muted-ink);
   }
 
-  .viewer {
-    border: 1px solid var(--ink);
-    background: var(--paper);
-    padding: 0;
-    max-width: min(92vw, 1200px);
-    max-height: 92vh;
-  }
-  .viewer::backdrop {
-    background: hsl(var(--foreground) / 0.6);
-    backdrop-filter: blur(3px);
-  }
-  .viewer__figure {
+  /* ---- story panel ----------------------------------------------------- */
+  .panel {
+    position: fixed;
+    inset: 0 0 0 auto;
     margin: 0;
-  }
-  .viewer__img {
-    display: block;
+    padding: 0;
+    width: min(100%, 460px);
     max-width: 100%;
-    max-height: calc(92vh - 2.5rem);
-    object-fit: contain;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-left: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    overflow-y: auto;
   }
-  .viewer__caption {
+  .panel[open] {
+    animation: panel-in 220ms ease-out;
+  }
+  .panel::backdrop {
+    background: hsl(var(--foreground) / 0.25);
+  }
+  @keyframes panel-in {
+    from { transform: translateX(100%); }
+    to { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .panel[open] { animation: none; }
+  }
+  .panel__bar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+  }
+  .panel__count {
     font-family: var(--font-mono);
     font-size: var(--step--1);
     color: var(--muted-ink);
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--rule);
   }
-  .viewer__btn {
-    position: absolute;
+  .panel__actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .panel__btn {
     width: 2rem;
     height: 2rem;
     font-family: var(--font-mono);
+    font-size: 1.125rem;
     line-height: 1;
     color: var(--ink);
     background: var(--paper);
     border: 1px solid var(--ink);
   }
-  .viewer__btn:hover {
+  .panel__btn:hover {
     color: hsl(var(--accent-foreground));
     background: hsl(var(--accent));
   }
-  .viewer__close {
-    top: 0.5rem;
-    right: 0.5rem;
-    font-size: 1.125rem;
+  .panel__body {
+    padding: 1.25rem 1.25rem 3rem;
   }
-  .viewer__nav {
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 1.25rem;
+  .panel__body :global(.detail__img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--ink);
   }
-  .viewer__nav--prev { left: 0.5rem; }
-  .viewer__nav--next { right: 0.5rem; }
+  .panel__body :global(.detail__meta) {
+    margin: 0.75rem 0 1.5rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--muted-ink);
+  }
+  .panel__body :global(.detail__story p) {
+    margin: 0 0 1em;
+    line-height: 1.7;
+  }
 </style>
 
 <script>
-  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.shot__btn'));
-  const viewer = document.querySelector<HTMLDialogElement>('#viewer')!;
-  const img = document.querySelector<HTMLImageElement>('#viewer-img')!;
-  const caption = document.querySelector<HTMLElement>('#viewer-caption')!;
-  const navs = Array.from(viewer.querySelectorAll<HTMLButtonElement>('.viewer__nav'));
+  const albumLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.album'));
+  const views = Array.from(document.querySelectorAll<HTMLElement>('[data-album-view]'));
+  const panel = document.querySelector<HTMLDialogElement>('#panel')!;
+  const body = document.querySelector<HTMLElement>('#panel-body')!;
+  const count = document.querySelector<HTMLElement>('#panel-count')!;
+  const steps = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-step]'));
+
+  let shots: HTMLButtonElement[] = [];
   let current = 0;
 
-  function show(i: number) {
-    current = (i + buttons.length) % buttons.length;
-    const { full, alt, caption: text } = buttons[current].dataset;
-    img.src = full!;
-    img.alt = alt!;
-    caption.textContent = text!;
-    navs.forEach((nav) => { nav.hidden = buttons.length < 2; });
+  function selectAlbum(id: string) {
+    if (!views.some((v) => v.dataset.albumView === id)) id = views[0].dataset.albumView!;
+    views.forEach((v) => { v.hidden = v.dataset.albumView !== id; });
+    albumLinks.forEach((a) => {
+      if (a.dataset.album === id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
   }
 
-  buttons.forEach((btn) => {
+  function show(i: number) {
+    current = (i + shots.length) % shots.length;
+    const tpl = shots[current].closest('.shot')!.querySelector<HTMLTemplateElement>('.shot__detail')!;
+    body.replaceChildren(tpl.content.cloneNode(true));
+    count.textContent = `${current + 1} / ${shots.length}`;
+    steps.forEach((s) => { s.hidden = shots.length < 2; });
+    panel.scrollTop = 0;
+  }
+
+  albumLinks.forEach((a) => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      history.replaceState(null, '', `#${a.dataset.album}`);
+      selectAlbum(a.dataset.album!);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.shot__btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      shots = Array.from(document.querySelectorAll<HTMLButtonElement>(`.shot__btn[data-album="${btn.dataset.album}"]`));
       show(Number(btn.dataset.index));
-      viewer.showModal();
+      panel.showModal();
     });
   });
 
-  navs.forEach((nav) => {
-    nav.addEventListener('click', (e) => {
-      e.stopPropagation();
-      show(current + Number(nav.dataset.step));
-    });
+  steps.forEach((s) => s.addEventListener('click', () => show(current + Number(s.dataset.step))));
+  panel.querySelector('[data-close]')!.addEventListener('click', () => panel.close());
+
+  // A click on the backdrop (outside the panel box) closes it.
+  panel.addEventListener('click', (e) => {
+    const r = panel.getBoundingClientRect();
+    if (e.clientX < r.left) panel.close();
   });
 
-  viewer.querySelector('[data-close]')!.addEventListener('click', () => viewer.close());
-
-  // A click on the backdrop or the image closes the viewer.
-  viewer.addEventListener('click', (e) => {
-    if (e.target === viewer || e.target === img) viewer.close();
-  });
-
-  viewer.addEventListener('keydown', (e) => {
+  panel.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1); }
   });
 
-  viewer.addEventListener('close', () => { img.src = ''; });
+  selectAlbum(location.hash.slice(1));
 </script>
